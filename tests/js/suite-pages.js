@@ -489,6 +489,56 @@ export function register(h, modules, env) {
     });
   });
 
+  if (typeof document !== 'undefined') h.test('downloads: folder groups show relative names and link to the full paths', async (t) => {
+    const { manifest } = await vector();
+    const paths = ['LT.json', 'XR.json', 'csv/LT.csv', 'csv/XR.csv', 'master.json',
+      'raw/LT/EXP/a.json', 'raw/XR/TH/b.json', 'raw/master/bibliography.json'];
+    manifest.files = paths.map((path) => ({ path, bytes: 100 }));
+    await inFrame('v=v1', async (root, win, frame, importPage) => {
+      await openDataPage(root, win, importPage, 'downloads', {
+        'versions.json': VERSIONS, 'config.json': { data: {} }, 'manifest.json': manifest,
+      });
+      const groups = [...root.querySelectorAll('table.files tbody')];
+      t.deepEqual(groups.map((body) => [...body.querySelectorAll('code, a')].map((el) => el.textContent)), [
+        ['manifest.json', 'LT.json', 'XR.json', 'master.json'], ['csv/', 'LT.csv', 'XR.csv'],
+        ['raw/', 'LT/', 'EXP/', 'a.json', 'XR/', 'TH/', 'b.json', 'master/', 'bibliography.json'],
+      ]);
+      t.deepEqual(groups.slice(1).map((body) => body.querySelector('th[scope="rowgroup"] code').textContent), ['csv/', 'raw/']);
+      t.deepEqual([...root.querySelectorAll('table.files a')].map((a) => a.href.split('/v1/').pop()).sort(),
+        ['manifest.json', ...paths].sort());
+    });
+  });
+
+  if (typeof document !== 'undefined') h.test('downloads: a folder toggle hides and shows everything under it', async (t) => {
+    const { manifest } = await vector();
+    const many = Array.from({ length: 21 }, (_, i) => `raw/LT/EXP/s${i}.json`);
+    manifest.files = ['csv/LT.csv', 'csv/LT_EXP.csv', 'raw/LT/TH/t.json', ...many].map((path) => ({ path, bytes: 100 }));
+    await inFrame('v=v1', async (root, win, frame, importPage) => {
+      await openDataPage(root, win, importPage, 'downloads', {
+        'versions.json': VERSIONS, 'config.json': { data: {} }, 'manifest.json': manifest,
+      });
+      const folder = (name) => [...root.querySelectorAll('table.files .tree-toggle')].find((b) => b.textContent.includes(name));
+      const shown = (name) => !root.querySelector(`table.files a[href$="${name}"]`).closest('tr').hidden;
+      const csv = folder('csv/');
+      t.equal(csv.getAttribute('aria-expanded'), 'true');
+      csv.click();
+      t.equal(csv.getAttribute('aria-expanded'), 'false');
+      t.ok(!shown('csv/LT.csv') && !shown('csv/LT_EXP.csv') && shown('raw/LT/TH/t.json'));
+      t.equal(csv.closest('tr').querySelector('.files-count').hidden, false);
+      csv.click();
+      t.ok(shown('csv/LT.csv') && shown('csv/LT_EXP.csv'));
+      // a folder of more than 20 files starts closed and says how many it holds
+      const exp = folder('EXP/');
+      t.equal(exp.getAttribute('aria-expanded'), 'false');
+      t.equal(exp.closest('tr').querySelector('.files-count').textContent, '21 files');
+      t.ok(!shown('raw/LT/EXP/s0.json') && shown('raw/LT/TH/t.json'));
+      folder('raw/').click();
+      t.ok(!shown('raw/LT/TH/t.json'));
+      folder('raw/').click();
+      t.ok(shown('raw/LT/TH/t.json') && !shown('raw/LT/EXP/s0.json'));
+    });
+  });
+
   if (typeof document !== 'undefined') h.test('explorer: download titles describe a single selected entry', async (t) => {
     await inExplorer(await published(), 'z=14&a=28&ds=CUR', (root) => {
       t.equal(root.querySelectorAll('tr[data-id]').length, 1);

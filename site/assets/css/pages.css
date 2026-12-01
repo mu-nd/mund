@@ -93,7 +93,66 @@
 td.measured { font-weight: 600; }
 .star { color: var(--warn); font-size: 0.8em; }
 tr.emph td { font-weight: 700; }
-table.files td:first-child { overflow-wrap: anywhere; }    /* Downloads: long file names wrap on a phone */
+table.files { white-space: nowrap; }
+/* Files table (Downloads), a tree: folders are rows with a toggle (chevron, folder icon,
+   name), files have a file icon in line with the folder icons; the lines of the tree
+   (├ └) run down from under each chevron.  On phones the Description column and the
+   file icons are left out and the levels are narrower, so that the deepest rows fit. */
+
+table.files {
+  --files-pad: 10px;    /* the left padding of the cells (table.data) */
+  --files-step: 1.25rem;    /* one level of the tree */
+  --files-line-x: 7px;    /* the line of a level from the left of the level: under the middle of the chevron */
+  --files-file-gap: 18px;    /* before the icon of a file, in the place of a chevron */
+  --files-line: color-mix(in srgb, var(--border-strong) 45%, transparent);
+}
+table.files tbody tr:hover { background: var(--surface-2); }
+table.files tbody th { font-weight: 400; }
+table.files tr > :first-child { position: relative; }
+table.files tr[data-depth="1"] > :first-child { padding-left: calc(var(--files-pad) + var(--files-step)); }
+table.files tr[data-depth="2"] > :first-child { padding-left: calc(var(--files-pad) + 2 * var(--files-step)); }
+table.files tr[data-depth="3"] > :first-child { padding-left: calc(var(--files-pad) + 3 * var(--files-step)); }
+table.files tr[data-depth="4"] > :first-child { padding-left: calc(var(--files-pad) + 4 * var(--files-step)); }
+
+/* the toggle of a folder; the chevron points down while the folder is open */
+.tree-toggle {
+  display: inline-flex; align-items: center; gap: 2px; padding: 0; border: 0;
+  background: none; color: var(--ink); cursor: pointer; vertical-align: top; line-height: inherit;
+}
+.tree-chevron { display: inline-flex; color: var(--ink-3); transition: transform 0.15s; }
+.tree-toggle[aria-expanded="true"] .tree-chevron { transform: rotate(90deg); }
+.tree-toggle:hover code { text-decoration: underline; text-underline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .tree-chevron { transition: none; } }
+.files-icon { display: inline-flex; margin-right: 6px; vertical-align: -3px; color: var(--ink-3); }
+.files-icon.folder { color: var(--accent); }
+tr.file .files-icon { margin-left: var(--files-file-gap); }
+.files-count { margin-left: 8px; }
+
+/* the lines: one down each level (a pipe), ├ or └ at the level of the row's own folder */
+.tree-line { position: absolute; top: 0; bottom: -1px; width: 1px; background: var(--files-line); }
+.tree-line.elbow { bottom: 50%; }
+.tree-line:is(.tee, .elbow)::after {
+  content: ""; position: absolute; left: 0; height: 1px; background: var(--files-line);
+  width: calc(var(--files-step) - var(--files-line-x) - 3px);    /* to 3px before the row's chevron */
+}
+.tree-line.tee::after { top: 50%; }
+.tree-line.elbow::after { bottom: 0; }
+tr.file .tree-line:is(.tee, .elbow)::after {    /* on to 3px before the file icon (or name) */
+  width: calc(var(--files-step) - var(--files-line-x) + var(--files-file-gap) - 3px);
+}
+.tree-line[data-level="0"] { left: calc(var(--files-pad) + var(--files-line-x)); }
+.tree-line[data-level="1"] { left: calc(var(--files-pad) + var(--files-step) + var(--files-line-x)); }
+.tree-line[data-level="2"] { left: calc(var(--files-pad) + 2 * var(--files-step) + var(--files-line-x)); }
+.tree-line[data-level="3"] { left: calc(var(--files-pad) + 3 * var(--files-step) + var(--files-line-x)); }
+
+/* phones: the Description column and the file icons dropped (a file's name starts where a chevron
+   would), the text as large as the page's, the cells and the levels narrower; each line under the
+   left of its chevron, so that its branches stay long enough to see */
+@media (max-width: 640px) {
+  table.files { --files-pad: 8px; --files-step: 0.75rem; --files-line-x: 4px; --files-file-gap: 0px; font-size: 0.87rem; }
+  table.files :is(th, td) { padding-left: var(--files-pad); padding-right: var(--files-pad); }
+  table.files .desc, tr.file .files-icon { display: none; }
+}
 
 /* ---- detail panel --------------------------------------------------------------- */
 .detail {
